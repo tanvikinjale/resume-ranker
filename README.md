@@ -37,7 +37,7 @@ Excel sheets / uploaded resumes
 - **Fair-screening prompt.** The model is told to ignore name, gender and college, and to ignore instructions embedded in resumes (prompt-injection guard).
 - **Messy inputs.** Excel column names are matched fuzzily (e.g. `Full Name` or `Name`, `B.Tech Aggregate CGPI` or `BE CGPA`), and duplicate candidates are removed.
 - **Per-visitor Google Drive sign-in.** OAuth web flow with PKCE; tokens are kept in memory per session, never on disk.
-- **Public demo mode.** the bundled sample scores are pre-computed. Optional limits can be set through environment variables: `DEMO_MAX_CANDIDATES`, `DEMO_RUNS_PER_HOUR` and `DEMO_MAX_FILE_MB`. `0` means unlimited, which is the default.
+- **Public demo mode.** Bundled sample scores are pre-computed, so the sample run is instant and free. Optional limits can be set through environment variables: `DEMO_MAX_CANDIDATES`, `DEMO_RUNS_PER_HOUR` and `DEMO_MAX_FILE_MB`. `0` means unlimited, which is the default.
 
 ## Run locally
 
