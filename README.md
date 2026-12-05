@@ -36,7 +36,7 @@ Excel sheets / uploaded resumes
 - **Caching.** Downloads, embeddings and scores are cached by content hash, so re-runs are instant and free.
 - **Fair-screening prompt.** The model is told to ignore name, gender and college, and to ignore instructions embedded in resumes (prompt-injection guard).
 - **Messy inputs.** Excel column names are matched fuzzily (e.g. `Full Name` or `Name`, `B.Tech Aggregate CGPI` or `BE CGPA`), and duplicate candidates are removed.
-- **Public demo mode.** Google Drive is disabled, bundled sample scores are pre-computed, and there's a candidate cap per run, a per-IP hourly limit and a file-size limit.
+- **Public demo mode.** Google Drive is disabled and the bundled sample scores are pre-computed. Optional limits can be set through environment variables: `DEMO_MAX_CANDIDATES`, `DEMO_RUNS_PER_HOUR` and `DEMO_MAX_FILE_MB`. `0` means unlimited, which is the default.
 
 ## Run locally
 

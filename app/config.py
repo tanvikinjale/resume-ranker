@@ -17,11 +17,11 @@ TOKEN_FILE = ROOT / "token.json"
 for _d in (CACHE_DIR, OUTPUT_DIR, UPLOAD_DIR):
     _d.mkdir(exist_ok=True)
 
-# Public demo: no Google Drive, bundled fictional samples, upload caps and a per-IP rate limit.
+# Public demo: no Google Drive, bundled fictional samples. Optional limits below; 0 = unlimited (default).
 DEMO_MODE = os.getenv("DEMO_MODE", "0").lower() in ("1", "true", "yes")
-DEMO_MAX_CANDIDATES = int(os.getenv("DEMO_MAX_CANDIDATES", "15"))
-DEMO_MAX_FILE_MB = float(os.getenv("DEMO_MAX_FILE_MB", "5"))
-DEMO_RUNS_PER_HOUR = int(os.getenv("DEMO_RUNS_PER_HOUR", "3"))
+DEMO_MAX_CANDIDATES = int(os.getenv("DEMO_MAX_CANDIDATES", "0"))
+DEMO_MAX_FILE_MB = float(os.getenv("DEMO_MAX_FILE_MB", "0"))
+DEMO_RUNS_PER_HOUR = int(os.getenv("DEMO_RUNS_PER_HOUR", "0"))
 
 
 @dataclass
@@ -42,7 +42,7 @@ class Settings:
     w_embed: float = 0.25
     w_academic: float = 0.15
     max_resume_chars: int = 15000
-    max_candidates: int = 0          # 0 = unlimited (public demo sets a cap)
+    max_candidates: int = 0          # 0 = unlimited
     drive_enabled: bool = True
 
     def model_chain(self):

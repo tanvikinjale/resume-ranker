@@ -138,7 +138,7 @@ async function loadConfig() {
   if (c.demo) {
     $("#sub-local").classList.add("hidden");
     $("#sub-demo").classList.remove("hidden");
-    $("#demo-cap").textContent = c.max_candidates;
+    if (c.max_candidates) $("#demo-cap").textContent = ` (up to ${c.max_candidates} per run)`;
   }
 }
 

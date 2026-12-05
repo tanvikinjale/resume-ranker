@@ -55,7 +55,7 @@ def healthz():
 @app.get("/api/config")
 def config():
     return {"demo": DEMO_MODE, "drive_enabled": not DEMO_MODE,
-            "max_candidates": DEMO_MAX_CANDIDATES if DEMO_MODE else None}
+            "max_candidates": (DEMO_MAX_CANDIDATES or None) if DEMO_MODE else None}
 
 
 # ---------- Google Drive auth (local use only) ----------
@@ -108,7 +108,7 @@ def presets():
 
 async def _save_upload(f: UploadFile, job_dir: Path) -> Path:
     data = await f.read()
-    if DEMO_MODE and len(data) > DEMO_MAX_FILE_MB * 1024 * 1024:
+    if DEMO_MODE and DEMO_MAX_FILE_MB and len(data) > DEMO_MAX_FILE_MB * 1024 * 1024:
         raise HTTPException(413, f"{f.filename} is larger than {DEMO_MAX_FILE_MB:g} MB")
     dest = job_dir / Path(f.filename).name
     dest.write_bytes(data)
@@ -121,6 +121,8 @@ def _client_ip(request: Request):
 
 
 def _check_rate(ip):
+    if not DEMO_RUNS_PER_HOUR:  # 0 = unlimited
+        return
     now = time.time()
     with _rate_lock:
         q = _runs_by_ip[ip]
@@ -189,11 +191,10 @@ async def rank(
     if len(jd) < 50:
         raise HTTPException(400, "Job description text is too short or unreadable")
     if DEMO_MODE:
-        jd = jd[:8000]
         if uses_own_files:  # only valid runs that may call Gemini count toward the limit
             _check_rate(_client_ip(request))
 
-    settings = Settings(top_k=max(1, min(top_k, 50)), llm_shortlist=max(1, min(shortlist, 50)),
+    settings = Settings(top_k=max(1, min(top_k, 50)), llm_shortlist=max(1, shortlist),
                         w_llm=w_llm, w_embed=w_embed, w_academic=w_academic,
                         max_candidates=DEMO_MAX_CANDIDATES if DEMO_MODE else 0,
                         drive_enabled=not DEMO_MODE)
