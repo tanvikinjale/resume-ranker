@@ -59,7 +59,7 @@ The app picks a sign-in mode from the OAuth client you give it:
 | OAuth client type | Mode | Who can connect |
 |---|---|---|
 | **Desktop app** (`credentials.json`) | Local, single user. Signs in once and saves `token.json`. | Only you, on your own machine |
-| **Web application** (`credentials.json` or the `GOOGLE_OAUTH_CLIENT_JSON` env var) | Per visitor: each browser session signs in with its own Google account. Tokens are kept in server memory only and revoked on **Disconnect**. | Accounts listed as **test users** |
+| **Web application** (`GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` env vars, or its JSON as `credentials.json` / `GOOGLE_OAUTH_CLIENT_JSON`) | Per visitor: each browser session signs in with its own Google account. Tokens are kept in server memory only and revoked on **Disconnect**. | Accounts listed as **test users** |
 
 Setup:
 1. In Google Cloud Console, enable the **Google Drive API**.
@@ -82,7 +82,7 @@ Setup:
 1. In the Render dashboard, choose **New → Blueprint** and pick this repo. `render.yaml` configures everything.
 2. When prompted, paste:
    - your `GEMINI_API_KEY`
-   - optionally, `GOOGLE_OAUTH_CLIENT_JSON`: the full JSON of a *Web application* OAuth client, which turns on "Connect Google Drive" for visitors
+   - optionally, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` of a *Web application* OAuth client, which turns on "Connect Google Drive" for visitors
 
 The deployed app runs with `DEMO_MODE=1`.
 

@@ -28,7 +28,9 @@ services:
         value: "0"
       - key: GEMINI_API_KEY
         sync: false
-      # Google Drive sign-in for visitors: paste the whole JSON of a *Web application*
-      # OAuth client (redirect URI: https://<your-app>.onrender.com/auth/google/callback)
-      - key: GOOGLE_OAUTH_CLIENT_JSON
+      # Google Drive sign-in for visitors: ID + secret of a *Web application* OAuth client
+      # (redirect URI: https://<your-app>.onrender.com/auth/google/callback)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
         sync: false

@@ -47,6 +47,13 @@ def extract_file_id(url: str):
 # ---------- OAuth client config ----------
 def client_config():
     """Return (kind, config) where kind is 'web', 'installed' or None."""
+    cid, secret = os.getenv("GOOGLE_CLIENT_ID", "").strip(), os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+    if cid and secret:  # simplest: a Web application client's ID + secret
+        return "web", {"web": {
+            "client_id": cid, "client_secret": secret,
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+        }}
     raw = os.getenv("GOOGLE_OAUTH_CLIENT_JSON", "").strip()
     if not raw and CREDENTIALS_FILE.exists():
         raw = CREDENTIALS_FILE.read_text()
