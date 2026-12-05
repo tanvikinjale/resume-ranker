@@ -1,0 +1,15 @@
+google-genai>=1.0
+google-api-python-client
+google-auth
+google-auth-oauthlib
+pandas
+openpyxl
+numpy
+pdfplumber
+pypdf
+python-docx
+fastapi
+uvicorn
+python-multipart
+python-dotenv
+pydantic

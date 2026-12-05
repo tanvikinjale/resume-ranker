@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Resume Ranker | AI Shortlisting with Gemini</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#top">RESUME<span>·</span>RANKER</a>
+      <nav>
+        <a href="#rank">Rank</a>
+        <a href="#results">Results</a>
+        <a href="#how">How it works</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero" id="top">
+    <div class="hero-inner">
+      <p class="eyebrow">Gemini · Embeddings · Google Drive in one seamless flow</p>
+      <h1>Smart Hiring, Ranked</h1>
+      <p class="lead">Drop in your candidate sheets and a job description. We read every resume, understand it, and surface the ten people worth calling first.</p>
+      <a class="btn btn-light" href="#rank">Start Ranking</a>
+    </div>
+  </section>
+
+  <section class="stats" id="stats">
+    <div class="stat"><span id="s-total">—</span><label>Candidates Parsed</label></div>
+    <div class="stat"><span id="s-fetched">—</span><label>Resumes Read</label></div>
+    <div class="stat"><span id="s-scored">—</span><label>AI Evaluated</label></div>
+    <div class="stat"><span id="s-top">10</span><label>Top Picks</label></div>
+  </section>
+
+  <section class="section light" id="rank">
+    <div class="wrap">
+      <p class="eyebrow dark">Step 01</p>
+      <h2>Connect &amp; Upload</h2>
+      <p class="sub" id="sub-local">Resumes linked in the sheets are fetched read-only from your Google Drive, or upload resume files directly.</p>
+      <p class="sub hidden" id="sub-demo">Live demo: try the bundled <b>fictional</b> sample candidates instantly, or upload up to <span id="demo-cap">15</span> of your own resumes. Files are processed in memory for this demo and not stored long-term.</p>
+
+      <div class="panel" id="drive-panel">
+        <div class="row">
+          <div>
+            <h4>Google Drive</h4>
+            <p class="muted" id="auth-msg">Checking connection…</p>
+          </div>
+          <button class="btn btn-dark" id="auth-btn" type="button">Connect Google Drive</button>
+        </div>
+      </div>
+
+      <form id="rank-form" class="grid">
+        <div class="panel">
+          <h4>Candidate Excel files</h4>
+          <label class="drop" for="excel">
+            <input type="file" id="excel" name="excel_files" accept=".xlsx,.xls" multiple />
+            <span id="excel-label">Drop or choose one or more .xlsx files</span>
+          </label>
+          <p class="muted small">Or pick a ready-made dataset:</p>
+          <div id="preset-excel" class="chips"></div>
+          <h4 class="mt">…and/or upload resumes directly</h4>
+          <label class="drop" for="resumes">
+            <input type="file" id="resumes" name="resume_files" accept=".pdf,.docx,.txt" multiple />
+            <span id="resumes-label">Drop or choose PDF / DOCX resumes</span>
+          </label>
+        </div>
+
+        <div class="panel">
+          <h4>Job description</h4>
+          <label class="drop" for="jd">
+            <input type="file" id="jd" name="jd_file" accept=".pdf,.docx,.txt" />
+            <span id="jd-label">Drop or choose a PDF / DOCX / TXT</span>
+          </label>
+          <div id="preset-jd" class="chips"></div>
+          <textarea name="jd_text" rows="4" placeholder="…or paste the job description here"></textarea>
+        </div>
+
+        <details class="panel advanced">
+          <summary>Advanced scoring weights</summary>
+          <div class="sliders">
+            <label>Top K <input type="number" name="top_k" value="10" min="1" max="50" /></label>
+            <label>AI shortlist size <input type="number" name="shortlist" value="30" min="1" /></label>
+            <label>Gemini fit weight <input type="number" step="0.05" name="w_llm" value="0.60" /></label>
+            <label>Semantic weight <input type="number" step="0.05" name="w_embed" value="0.25" /></label>
+            <label>Academic weight <input type="number" step="0.05" name="w_academic" value="0.15" /></label>
+          </div>
+        </details>
+
+        <div class="actions">
+          <button class="btn btn-accent" type="submit" id="run-btn">Rank Resumes</button>
+        </div>
+      </form>
+
+      <div class="panel progress hidden" id="progress">
+        <div class="row"><h4 id="stage">Starting…</h4><span id="count" class="muted"></span></div>
+        <div class="bar"><div id="bar-fill"></div></div>
+        <pre id="logs"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section light hidden" id="results">
+    <div class="wrap">
+      <p class="eyebrow dark">Step 02</p>
+      <div class="row">
+        <h2>Your Top Candidates</h2>
+        <a class="btn btn-dark" id="download" href="#">Download Excel</a>
+      </div>
+      <div id="cards" class="cards"></div>
+    </div>
+  </section>
+
+  <section class="section dark" id="how">
+    <div class="wrap">
+      <p class="eyebrow">Why it works</p>
+      <h2>Precision, Not Keywords</h2>
+      <div class="how">
+        <div><b>01</b><h4>Read</h4><p>Every Drive resume (PDF, DOCX, Google Doc, even scanned) is fetched and converted to text.</p></div>
+        <div><b>02</b><h4>Understand</h4><p>Gemini embeddings measure semantic closeness to the role, beyond exact keyword matches.</p></div>
+        <div><b>03</b><h4>Evaluate</h4><p>Gemini reviews the shortlist like a recruiter: skills, projects, education, strengths and gaps.</p></div>
+        <div><b>04</b><h4>Rank</h4><p>A weighted score blends AI fit, semantic match and academics into a transparent top ten.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="wrap foot-grid">
+      <div><h5>Resume Ranker</h5><p>AI-assisted shortlisting. Final hiring decisions stay with people.</p></div>
+      <div><h5>Pipeline</h5><p>Excel → Google Drive → Gemini Embeddings → Gemini Flash → Top 10</p></div>
+      <div><h5>Privacy</h5><p>Read-only Drive access. Files are cached locally on this machine only.</p></div>
+    </div>
+    <p class="copy">© 2026 Resume Ranker · Portfolio project</p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

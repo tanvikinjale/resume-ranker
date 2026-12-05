@@ -1,0 +1,21 @@
+Job Description: Full-Stack Software Engineer (Graduate)
+
+About the role
+Join a small product team building an internal operations platform. You will own features end to end:
+clarify the requirement, model the data, build the API and the UI, write tests and document the release.
+
+Responsibilities
+- Ship features across database, backend and frontend.
+- Build responsive, mobile-first interfaces for non-technical users.
+- Implement authentication, role-based access and data-security controls.
+- Integrate third-party APIs (Google Workspace, real-time messaging, LLM services).
+- Write automated tests and keep CI green; fix root causes.
+- Keep the codebase healthy: refactoring, dependency updates, documentation.
+
+Skills
+- TypeScript, React, Next.js (App Router, server components)
+- SQL databases, Prisma ORM, schema migrations
+- REST and real-time APIs (WebSockets), PWA, web push
+- Jest, ESLint, GitHub Actions CI
+- Working with LLM APIs and AI coding assistants
+- Git in a small team with trunk-based development

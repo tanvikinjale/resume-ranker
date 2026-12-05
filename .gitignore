@@ -1,0 +1,16 @@
+# secrets
+.env
+credentials.json
+token.json
+
+# runtime data
+/cache/
+/output/
+/uploads/
+__pycache__/
+*.pyc
+
+# real candidate / company files stay local (only fictional samples/ are committed)
+/*.xlsx
+/*.pdf
+/*.docx
