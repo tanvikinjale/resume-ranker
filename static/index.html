@@ -41,7 +41,7 @@
       <p class="eyebrow dark">Step 01</p>
       <h2>Connect &amp; Upload</h2>
       <p class="sub" id="sub-local">Resumes linked in the sheets are fetched read-only from your Google Drive, or upload resume files directly.</p>
-      <p class="sub hidden" id="sub-demo">Live demo: try the bundled <b>fictional</b> sample candidates instantly, upload your own resumes<span id="demo-cap"></span>, or connect Google Drive. Uploaded files are deleted after each run, and nothing is kept once the server restarts.</p>
+      <p class="sub hidden" id="sub-demo">Upload your candidate sheets or resumes and a job description, or connect Google Drive to read resume links. Uploaded files are deleted after each run, and nothing is kept once the server restarts.</p>
 
       <div class="panel" id="drive-panel">
         <div class="row">
@@ -60,8 +60,6 @@
             <input type="file" id="excel" name="excel_files" accept=".xlsx,.xls" multiple />
             <span id="excel-label">Drop or choose one or more .xlsx files</span>
           </label>
-          <p class="muted small">Or pick a ready-made dataset:</p>
-          <div id="preset-excel" class="chips"></div>
           <h4 class="mt">…and/or upload resumes directly</h4>
           <label class="drop" for="resumes">
             <input type="file" id="resumes" name="resume_files" accept=".pdf,.docx,.txt" multiple />
@@ -75,7 +73,6 @@
             <input type="file" id="jd" name="jd_file" accept=".pdf,.docx,.txt" />
             <span id="jd-label">Drop or choose a PDF / DOCX / TXT</span>
           </label>
-          <div id="preset-jd" class="chips"></div>
           <textarea name="jd_text" rows="4" placeholder="…or paste the job description here"></textarea>
         </div>
 

@@ -58,20 +58,6 @@ $("#auth-btn").onclick = async () => {
   }, 1500);
 };
 
-// ---------- presets ----------
-async function loadPresets() {
-  const p = await fetch("/api/presets").then((r) => r.json());
-  $("#preset-excel").innerHTML = p.excel.map((n) => `<span class="chip" data-name="${esc(n)}">${esc(n)}</span>`).join("");
-  $("#preset-jd").innerHTML = p.jd.map((n) => `<span class="chip" data-name="${esc(n)}">${esc(n)}</span>`).join("");
-  $("#preset-excel").onclick = (e) => e.target.classList.contains("chip") && e.target.classList.toggle("on");
-  $("#preset-jd").onclick = (e) => {
-    if (!e.target.classList.contains("chip")) return;
-    const wasOn = e.target.classList.contains("on");
-    document.querySelectorAll("#preset-jd .chip").forEach((c) => c.classList.remove("on"));
-    if (!wasOn) e.target.classList.add("on");
-  };
-}
-
 $("#excel").onchange = (e) => { $("#excel-label").textContent = [...e.target.files].map((f) => f.name).join(", ") || "Drop or choose one or more .xlsx files"; };
 $("#resumes").onchange = (e) => { const n = e.target.files.length; $("#resumes-label").textContent = n ? `${n} resume file(s) selected` : "Drop or choose PDF / DOCX resumes"; };
 $("#jd").onchange = (e) => { $("#jd-label").textContent = e.target.files[0]?.name || "Drop or choose a PDF / DOCX / TXT"; };
@@ -80,8 +66,6 @@ $("#jd").onchange = (e) => { $("#jd-label").textContent = e.target.files[0]?.nam
 $("#rank-form").onsubmit = async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  fd.append("preset_excel", [...document.querySelectorAll("#preset-excel .chip.on")].map((c) => c.dataset.name).join("|"));
-  fd.append("preset_jd", document.querySelector("#preset-jd .chip.on")?.dataset.name || "");
   if (!$("#excel").files.length) fd.delete("excel_files");
   if (!$("#jd").files.length) fd.delete("jd_file");
   if (!$("#resumes").files.length) fd.delete("resume_files");
@@ -169,15 +153,25 @@ async function loadConfig() {
   if (c.demo) {
     $("#sub-local").classList.add("hidden");
     $("#sub-demo").classList.remove("hidden");
-    if (c.max_candidates) $("#demo-cap").textContent = ` (up to ${c.max_candidates} per run)`;
   }
 }
 
+// drag & drop onto the upload boxes
+document.querySelectorAll(".drop").forEach((box) => {
+  const input = box.querySelector("input");
+  ["dragenter", "dragover"].forEach((ev) => box.addEventListener(ev, (e) => { e.preventDefault(); box.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => box.addEventListener(ev, () => box.classList.remove("over")));
+  box.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const ok = [...e.dataTransfer.files].filter((f) => input.accept.split(",").some((x) => f.name.toLowerCase().endsWith(x.trim())));
+    if (!ok.length) return;
+    const dt = new DataTransfer();
+    (input.multiple ? ok : ok.slice(0, 1)).forEach((f) => dt.items.add(f));
+    input.files = dt.files;
+    input.dispatchEvent(new Event("change"));
+  });
+});
+
 loadConfig();
 refreshAuth();
-loadPresets().then(() => {
-  // preselect the sample dataset so a first-time visitor can just click "Rank"
-  const ex = document.querySelector("#preset-excel .chip[data-name^='Sample']");
-  const jd = document.querySelector("#preset-jd .chip[data-name^='Sample']");
-  if (ex && jd && !document.querySelector(".chip.on")) { ex.classList.add("on"); jd.classList.add("on"); }
-});
+

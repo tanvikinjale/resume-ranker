@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import drive_client
 from .config import (CACHE_DIR, DEMO_MAX_CANDIDATES, DEMO_MAX_FILE_MB, DEMO_MODE, DEMO_RUNS_PER_HOUR,
-                     ROOT, SAMPLES_DIR, UPLOAD_DIR, Settings)
+                     ROOT, UPLOAD_DIR, Settings)
 from .ranker import jd_from_file, run_pipeline
 
 app = FastAPI(title="Resume Ranker")
@@ -30,19 +30,6 @@ _rate_lock = threading.Lock()
 RESUME_EXT = {".pdf", ".docx", ".txt"}
 
 
-def _seed_cache():
-    """Merge pre-computed embeddings/scores for the bundled samples so the demo runs instantly and free."""
-    for name in ("embeddings.json", "scores.json"):
-        src, dst = SAMPLES_DIR / "cache" / name, CACHE_DIR / name
-        if not src.exists():
-            continue
-        merged = json.loads(dst.read_text()) if dst.exists() else {}
-        for k, v in json.loads(src.read_text()).items():
-            merged.setdefault(k, v)
-        dst.write_text(json.dumps(merged))
-
-
-_seed_cache()
 
 
 # ---------- per-browser sessions (random id in an HttpOnly cookie) ----------
@@ -163,26 +150,6 @@ def auth_google():
     return {"started": True, "message": "A Google sign-in window was opened in your browser"}
 
 
-# ---------- presets ----------
-def _preset_files():
-    """name shown in UI -> path. Demo: bundled samples only. Local: samples + files in the project root."""
-    excel, jd = {}, {}
-    if (SAMPLES_DIR / "sample_candidates.xlsx").exists():
-        excel["Sample candidates (12 fictional)"] = SAMPLES_DIR / "sample_candidates.xlsx"
-    if (SAMPLES_DIR / "job_description.txt").exists():
-        jd["Sample JD: Full-Stack Engineer"] = SAMPLES_DIR / "job_description.txt"
-    if not DEMO_MODE:
-        excel.update({p.name: p for p in ROOT.glob("*.xlsx")})
-        jd.update({p.name: p for p in ROOT.iterdir() if p.suffix.lower() in (".pdf", ".docx")})
-    return excel, jd
-
-
-@app.get("/api/presets")
-def presets():
-    excel, jd = _preset_files()
-    return {"excel": sorted(excel), "jd": sorted(jd)}
-
-
 async def _save_upload(f: UploadFile, job_dir: Path) -> Path:
     data = await f.read()
     if DEMO_MODE and DEMO_MAX_FILE_MB and len(data) > DEMO_MAX_FILE_MB * 1024 * 1024:
@@ -208,7 +175,7 @@ def _check_rate(ip):
         if len(q) >= DEMO_RUNS_PER_HOUR:
             wait = int((3600 - (now - q[0])) / 60) + 1
             raise HTTPException(429, f"Demo limit: {DEMO_RUNS_PER_HOUR} runs with your own files per hour. "
-                                     f"Try again in ~{wait} min, or use the bundled samples (unlimited).")
+                                     f"Try again in ~{wait} min.")
         q.append(now)
 
 
@@ -220,15 +187,12 @@ async def rank(
     resume_files: Optional[List[UploadFile]] = File(None),
     jd_file: Optional[UploadFile] = File(None),
     jd_text: str = Form(""),
-    preset_excel: str = Form(""),          # names separated by "|"
-    preset_jd: str = Form(""),
     top_k: int = Form(10),
     shortlist: int = Form(30),
     w_llm: float = Form(0.60),
     w_embed: float = Form(0.25),
     w_academic: float = Form(0.15),
 ):
-    excel_presets, jd_presets = _preset_files()
     job_id = uuid.uuid4().hex[:10]
     job_dir = UPLOAD_DIR / job_id
     job_dir.mkdir(parents=True)
@@ -239,10 +203,6 @@ async def rank(
     uses_own_files = bool(excel_up or resume_up or jd_up or jd_text.strip())
 
     excel_paths = [await _save_upload(f, job_dir) for f in excel_up]
-    for n in filter(None, (x.strip() for x in preset_excel.split("|"))):
-        if n not in excel_presets:
-            raise HTTPException(400, f"Unknown preset: {n}")
-        excel_paths.append(excel_presets[n])
 
     resume_dir = job_dir / "resumes"
     resume_dir.mkdir()
@@ -253,18 +213,14 @@ async def rank(
         resume_paths.append(await _save_upload(f, resume_dir))
 
     if not excel_paths and not resume_paths:
-        raise HTTPException(400, "Provide an Excel file or upload resume files")
+        raise HTTPException(400, "Upload an Excel file or resume files")
 
     if jd_text.strip():
         jd = jd_text.strip()
     elif jd_up:
         jd = jd_from_file(await _save_upload(jd_up, job_dir))
-    elif preset_jd:
-        if preset_jd not in jd_presets:
-            raise HTTPException(400, f"Unknown preset: {preset_jd}")
-        jd = jd_from_file(jd_presets[preset_jd])
     else:
-        raise HTTPException(400, "Provide a job description")
+        raise HTTPException(400, "Upload or paste a job description")
     if len(jd) < 50:
         raise HTTPException(400, "Job description text is too short or unreadable")
     if DEMO_MODE:
