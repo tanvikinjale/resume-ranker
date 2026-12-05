@@ -143,7 +143,7 @@ def run_pipeline(excel_paths, jd_text, settings: Settings = None, progress=_noop
     lo, hi = float(sims.min()), float(sims.max())
     for c, s in zip(ok, sims):
         c["embedding_sim"] = round(float(s), 4)
-        c["embedding_score"] = round(100 * (s - lo) / (hi - lo), 1) if hi > lo else 100.0
+        c["embedding_score"] = round(float(100 * (s - lo) / (hi - lo)), 1) if hi > lo else 100.0
     progress("progress", done=1)
 
     # 4. LLM scoring on shortlist

@@ -2,7 +2,7 @@
 
 Ranks candidate resumes against a job description and returns the **top 10**, each with a score breakdown, matched and missing skills, strengths and concerns.
 
-**Live demo:** _coming soon_  ·  Built with FastAPI, Gemini (`gemini-3.6-flash` + `gemini-embedding-001`), the Google Drive API and vanilla JS.
+**Live demo:** https://resume-ranker-8ywb.onrender.com (free tier: the first load after idle takes ~30-50 s)  ·  Built with FastAPI, Gemini (`gemini-3.6-flash` + `gemini-embedding-001`), the Google Drive API and vanilla JS.
 
 ![Hero](docs/hero.jpg)
 ![Results](docs/results.jpg)
