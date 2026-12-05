@@ -145,6 +145,7 @@ function render(id, r) {
       <div class="ring" style="--p:${c.final_score}"><div><b>${Math.round(c.final_score)}</b><span>Score</span></div></div>
     </article>`).join("");
   $("#results").classList.remove("hidden");
+  $("#stats").classList.remove("hidden");
   $("#results").scrollIntoView({ behavior: "smooth" });
 }
 
