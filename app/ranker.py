@@ -72,7 +72,10 @@ def _resolve_local(c):
     return p
 
 
-def run_pipeline(excel_paths, jd_text, settings: Settings = None, progress=_noop, resume_paths=()):
+def run_pipeline(excel_paths, jd_text, settings: Settings = None, progress=_noop, resume_paths=(),
+                 drive=None):
+    """drive: a connected DriveClient (web sign-in). If None and settings.drive_enabled,
+    the local desktop sign-in is used."""
     settings = settings or Settings()
     log = lambda m: progress("log", msg=m)  # noqa: E731
     chain = ModelChain(settings.model_chain(), log)
@@ -95,18 +98,18 @@ def run_pipeline(excel_paths, jd_text, settings: Settings = None, progress=_noop
     uses_drive = any(extract_file_id(c["resume_url"]) and "drive.google" in c["resume_url"]
                      for c in candidates)
     progress("stage", stage="Fetching resumes", total=len(candidates))
-    drive = None
-    if uses_drive:
-        if not settings.drive_enabled:
-            log("Google Drive links are disabled in this demo; those rows will be skipped")
-        else:
+    if uses_drive and drive is None:
+        if settings.drive_enabled:
             drive = DriveClient(interactive=True)
+        else:
+            log("Google Drive is not connected; rows with Drive links will be skipped. "
+                "Click 'Connect Google Drive' to include them.")
 
     def fetch(c):
         try:
             if "drive.google" in c["resume_url"]:
                 if drive is None:
-                    raise RuntimeError("Google Drive disabled")
+                    raise RuntimeError("Google Drive not connected")
                 path = drive.download(c["resume_url"])
             else:
                 path = _resolve_local(c)

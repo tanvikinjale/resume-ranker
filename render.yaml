@@ -5,7 +5,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
@@ -27,4 +27,8 @@ services:
       - key: DEMO_MAX_FILE_MB
         value: "0"
       - key: GEMINI_API_KEY
+        sync: false
+      # Google Drive sign-in for visitors: paste the whole JSON of a *Web application*
+      # OAuth client (redirect URI: https://<your-app>.onrender.com/auth/google/callback)
+      - key: GOOGLE_OAUTH_CLIENT_JSON
         sync: false

@@ -36,7 +36,8 @@ Excel sheets / uploaded resumes
 - **Caching.** Downloads, embeddings and scores are cached by content hash, so re-runs are instant and free.
 - **Fair-screening prompt.** The model is told to ignore name, gender and college, and to ignore instructions embedded in resumes (prompt-injection guard).
 - **Messy inputs.** Excel column names are matched fuzzily (e.g. `Full Name` or `Name`, `B.Tech Aggregate CGPI` or `BE CGPA`), and duplicate candidates are removed.
-- **Public demo mode.** Google Drive is disabled and the bundled sample scores are pre-computed. Optional limits can be set through environment variables: `DEMO_MAX_CANDIDATES`, `DEMO_RUNS_PER_HOUR` and `DEMO_MAX_FILE_MB`. `0` means unlimited, which is the default.
+- **Per-visitor Google Drive sign-in.** OAuth web flow with PKCE; tokens are kept in memory per session, never on disk.
+- **Public demo mode.** the bundled sample scores are pre-computed. Optional limits can be set through environment variables: `DEMO_MAX_CANDIDATES`, `DEMO_RUNS_PER_HOUR` and `DEMO_MAX_FILE_MB`. `0` means unlimited, which is the default.
 
 ## Run locally
 
@@ -53,14 +54,35 @@ python -m app.cli --excel samples/sample_candidates.xlsx --jd samples/job_descri
 ```
 
 ### Optional: Google Drive (for Google-Form resume links)
+The app picks a sign-in mode from the OAuth client you give it:
+
+| OAuth client type | Mode | Who can connect |
+|---|---|---|
+| **Desktop app** (`credentials.json`) | Local, single user. Signs in once and saves `token.json`. | Only you, on your own machine |
+| **Web application** (`credentials.json` or the `GOOGLE_OAUTH_CLIENT_JSON` env var) | Per visitor: each browser session signs in with its own Google account. Tokens are kept in server memory only and revoked on **Disconnect**. | Accounts listed as **test users** |
+
+Setup:
 1. In Google Cloud Console, enable the **Google Drive API**.
-2. Set up the **OAuth consent screen** (External) and add your account as a test user.
-3. Create **Credentials → OAuth client ID → Desktop app** and save the file as `credentials.json` in the project root.
-4. Click **Connect Google Drive** in the UI. This signs in once and saves `token.json`.
+2. Set up the **OAuth consent screen** (External, publishing status **Testing**). Add each Google account that should be able to connect as a **test user** (up to 100).
+3. Create **Credentials → OAuth client ID** of the type you need:
+   - **Desktop app** for local use.
+   - **Web application** for the deployed app. Add these **authorized redirect URIs**:
+     - `http://localhost:8000/auth/google/callback`
+     - `https://<your-app>.onrender.com/auth/google/callback`
+4. Click **Connect Google Drive** in the UI.
+
+> `drive.readonly` is a restricted Google scope. Anyone who isn't a test user sees "Access blocked" unless the app goes through Google's verification and security assessment.
+
+**Privacy safeguards in web mode:**
+- Before serving a resume from the shared cache, the app checks with the visitor's own token that their account can open it.
+- Each ranking job is visible only to the browser session that started it.
+- Uploaded files are deleted once the run finishes.
 
 ## Deploy (Render)
 1. In the Render dashboard, choose **New → Blueprint** and pick this repo. `render.yaml` configures everything.
-2. When prompted, paste your `GEMINI_API_KEY`.
+2. When prompted, paste:
+   - your `GEMINI_API_KEY`
+   - optionally, `GOOGLE_OAUTH_CLIENT_JSON`: the full JSON of a *Web application* OAuth client, which turns on "Connect Google Drive" for visitors
 
 The deployed app runs with `DEMO_MODE=1`.
 
@@ -72,13 +94,13 @@ The deployed app runs with `DEMO_MODE=1`.
 app/
   config.py         settings (.env), demo-mode limits
   excel_loader.py   fuzzy column mapping, dedupe, direct-upload candidates
-  drive_client.py   OAuth + Drive download/export with disk cache
+  drive_client.py   Drive OAuth (per-visitor web flow or local desktop) + download/export with cache
   text_extract.py   PDF/DOCX/TXT extraction
   embeddings.py     batched, quota-aware Gemini embeddings
   llm_scorer.py     structured Gemini scoring + scanned-PDF transcription
   gemini.py         client, retry/backoff, model fallback chain
   ranker.py         pipeline orchestration + Excel/JSON output
-  main.py           FastAPI app (background jobs, uploads, rate limiting)
+  main.py           FastAPI app (sessions, Google sign-in, background jobs, uploads)
   cli.py            headless runner
 static/             UI (HTML/CSS/JS)
 samples/            fictional demo dataset + pre-computed cache

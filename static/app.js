@@ -2,10 +2,31 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ---------- Drive auth ----------
+let authState = {};
+const DRIVE_ERRORS = {
+  access_denied: "Google sign-in was cancelled or this account isn't on the app's test-user list.",
+  session_expired: "Sign-in took too long or the session expired. Please try again.",
+  sign_in_failed: "Google sign-in failed. Please try again.",
+};
+
 async function refreshAuth() {
-  const s = await fetch("/auth/status").then((r) => r.json());
+  const s = (authState = await fetch("/auth/status").then((r) => r.json()));
   if (!s.enabled) { $("#drive-panel").classList.add("hidden"); return s; }
+  $("#drive-panel").classList.remove("hidden");
   const msg = $("#auth-msg"), btn = $("#auth-btn");
+  const err = new URLSearchParams(location.search).get("drive_error");
+  if (s.mode === "web") {
+    if (s.connected) {
+      msg.innerHTML = `Connected as <b>${esc(s.email)}</b>. Drive links in your sheets will be read with your account (read-only).`;
+      btn.textContent = "Disconnect"; btn.disabled = false;
+    } else {
+      msg.textContent = err ? DRIVE_ERRORS[err] || "Google sign-in failed." :
+        "Connect your Google account to read resume links (e.g. Google Form uploads) from your Drive.";
+      btn.textContent = "Connect Google Drive"; btn.disabled = false;
+    }
+    return s;
+  }
+  // desktop (local, single-user) mode
   if (s.connected) {
     msg.textContent = "Connected. Resumes will be fetched read-only.";
     btn.textContent = "Connected ✓"; btn.disabled = true;
@@ -19,7 +40,17 @@ async function refreshAuth() {
   }
   return s;
 }
+
 $("#auth-btn").onclick = async () => {
+  if (authState.mode === "web") {
+    if (authState.connected) {
+      await fetch("/auth/logout", { method: "POST" });
+      history.replaceState(null, "", location.pathname + "#rank");
+      return refreshAuth();
+    }
+    location.href = "/auth/google/start";   // redirect to Google, comes back to /#rank
+    return;
+  }
   await fetch("/auth/google", { method: "POST" });
   const t = setInterval(async () => {
     const s = await refreshAuth();

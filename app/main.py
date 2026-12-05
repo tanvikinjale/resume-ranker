@@ -1,6 +1,9 @@
 """FastAPI web app:  uvicorn app.main:app --reload  ->  http://localhost:8000"""
 import json
+import secrets
+import shutil
 import threading
+import os
 import time
 import uuid
 from collections import defaultdict, deque
@@ -8,7 +11,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import drive_client
@@ -18,7 +21,10 @@ from .ranker import jd_from_file, run_pipeline
 
 app = FastAPI(title="Resume Ranker")
 JOBS: dict = {}
-_auth_state = {"running": False, "error": None}
+_auth_state = {"running": False, "error": None}   # desktop (local) sign-in
+SESSIONS: dict = {}            # sid -> {"creds", "email", "oauth", "ts"}; memory only, never on disk
+SESSION_TTL = 12 * 3600
+_session_lock = threading.Lock()
 _runs_by_ip: dict = defaultdict(deque)
 _rate_lock = threading.Lock()
 RESUME_EXT = {".pdf", ".docx", ".txt"}
@@ -39,6 +45,36 @@ def _seed_cache():
 _seed_cache()
 
 
+# ---------- per-browser sessions (random id in an HttpOnly cookie) ----------
+@app.middleware("http")
+async def session_cookie(request: Request, call_next):
+    sid = request.cookies.get("rr_sid")
+    now = time.time()
+    with _session_lock:
+        for k in [k for k, v in SESSIONS.items() if now - v["ts"] > SESSION_TTL]:
+            SESSIONS.pop(k, None)
+        if not sid or len(sid) < 32:
+            sid, new = secrets.token_urlsafe(32), True
+        else:
+            new = False
+        SESSIONS.setdefault(sid, {"creds": None, "email": None, "oauth": None, "ts": now})["ts"] = now
+    request.state.sid = sid
+    response = await call_next(request)
+    if new:
+        response.set_cookie("rr_sid", sid, httponly=True, samesite="lax", max_age=SESSION_TTL,
+                            secure=request.url.scheme == "https")
+    return response
+
+
+def _session(request: Request):
+    return SESSIONS[request.state.sid]
+
+
+def _redirect_uri(request: Request):
+    base = os.getenv("PUBLIC_BASE_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
+    return base + "/auth/google/callback"
+
+
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
@@ -54,22 +90,63 @@ def healthz():
 
 @app.get("/api/config")
 def config():
-    return {"demo": DEMO_MODE, "drive_enabled": not DEMO_MODE,
+    return {"demo": DEMO_MODE, "drive_mode": drive_client.auth_mode(),
             "max_candidates": (DEMO_MAX_CANDIDATES or None) if DEMO_MODE else None}
 
 
-# ---------- Google Drive auth (local use only) ----------
+# ---------- Google Drive sign-in ----------
 @app.get("/auth/status")
-def auth_status():
-    if DEMO_MODE:
-        return {"enabled": False, "connected": False, "credentials_present": False, "running": False, "error": None}
-    return {"enabled": True, **drive_client.auth_status(), **_auth_state}
+def auth_status(request: Request):
+    mode = drive_client.auth_mode()
+    if mode == "web":
+        sess = _session(request)
+        return {"mode": mode, "enabled": True, "connected": sess["creds"] is not None,
+                "email": sess["email"], "running": False, "error": None}
+    if mode == "desktop":
+        return {"mode": mode, "enabled": True, **drive_client.desktop_status(), **_auth_state}
+    return {"mode": mode, "enabled": False, "connected": False, "running": False, "error": None}
+
+
+@app.get("/auth/google/start")
+def auth_web_start(request: Request):
+    if drive_client.auth_mode() != "web":
+        raise HTTPException(400, "Web sign-in is not configured")
+    url, state, verifier = drive_client.start_web_flow(_redirect_uri(request))
+    _session(request)["oauth"] = {"state": state, "verifier": verifier}
+    return RedirectResponse(url)
+
+
+@app.get("/auth/google/callback")
+def auth_web_callback(request: Request, state: str = "", error: str = ""):
+    sess = _session(request)
+    pending, sess["oauth"] = sess.get("oauth"), None
+    if error:
+        return RedirectResponse(f"/?drive_error={error}#rank")
+    if not pending or not secrets.compare_digest(state, pending["state"]):
+        return RedirectResponse("/?drive_error=session_expired#rank")
+    try:
+        creds = drive_client.finish_web_flow(_redirect_uri(request), state, pending["verifier"], str(request.url))
+        sess["creds"], sess["email"] = creds, drive_client.account_email(creds)
+    except Exception as e:  # noqa: BLE001
+        msg = "access_denied" if "access_denied" in str(e) else "sign_in_failed"
+        return RedirectResponse(f"/?drive_error={msg}#rank")
+    return RedirectResponse("/#rank")
+
+
+@app.post("/auth/logout")
+def auth_logout(request: Request):
+    sess = _session(request)
+    if sess["creds"] is not None:
+        drive_client.revoke(sess["creds"])
+    sess.update(creds=None, email=None)
+    return {"ok": True}
 
 
 @app.post("/auth/google")
 def auth_google():
-    if DEMO_MODE:
-        raise HTTPException(403, "Google Drive is disabled in the public demo")
+    """Desktop (local, single-user) sign-in: opens Google in this machine's browser."""
+    if drive_client.auth_mode() != "desktop":
+        raise HTTPException(400, "Desktop sign-in is not available here")
     if _auth_state["running"]:
         return {"started": False, "message": "Sign-in already in progress"}
 
@@ -194,12 +271,15 @@ async def rank(
         if uses_own_files:  # only valid runs that may call Gemini count toward the limit
             _check_rate(_client_ip(request))
 
+    mode = drive_client.auth_mode()
+    creds = _session(request)["creds"] if mode == "web" else None
+    drive = drive_client.DriveClient(creds=creds, verify_cached_access=True) if creds else None
     settings = Settings(top_k=max(1, min(top_k, 50)), llm_shortlist=max(1, shortlist),
                         w_llm=w_llm, w_embed=w_embed, w_academic=w_academic,
                         max_candidates=DEMO_MAX_CANDIDATES if DEMO_MODE else 0,
-                        drive_enabled=not DEMO_MODE)
+                        drive_enabled=mode == "desktop")
     job = {"id": job_id, "state": "running", "stage": "Queued", "done": 0, "total": 0,
-           "logs": [], "result": None, "error": None}
+           "logs": [], "result": None, "error": None, "sid": request.state.sid}
     JOBS[job_id] = job
 
     def progress(kind, **kw):
@@ -213,27 +293,35 @@ async def rank(
     def work():
         try:
             job["result"] = run_pipeline([str(p) for p in excel_paths], jd, settings, progress,
-                                         resume_paths=[str(p) for p in resume_paths])
+                                         resume_paths=[str(p) for p in resume_paths], drive=drive)
             job.update(state="done", stage="Complete")
         except Exception as e:  # noqa: BLE001
             job.update(state="error", error=str(e))
+        finally:
+            shutil.rmtree(job_dir, ignore_errors=True)   # uploads are only needed during the run
 
     threading.Thread(target=work, daemon=True).start()
     return {"job_id": job_id}
 
 
-@app.get("/api/jobs/{job_id}")
-def job_status(job_id: str):
+def _own_job(request: Request, job_id: str):
+    """Jobs are visible only to the browser session that started them."""
     job = JOBS.get(job_id)
-    if not job:
+    if not job or not secrets.compare_digest(job["sid"], request.state.sid):
         raise HTTPException(404, "Unknown job")
     return job
 
 
+@app.get("/api/jobs/{job_id}")
+def job_status(request: Request, job_id: str):
+    job = _own_job(request, job_id)
+    return {k: v for k, v in job.items() if k != "sid"}
+
+
 @app.get("/api/jobs/{job_id}/download")
-def download(job_id: str):
-    job = JOBS.get(job_id)
-    if not job or not job.get("result"):
+def download(request: Request, job_id: str):
+    job = _own_job(request, job_id)
+    if not job.get("result"):
         raise HTTPException(404, "Result not ready")
     p = Path(job["result"]["xlsx"])
     return FileResponse(p, filename=p.name,
